@@ -1,0 +1,53 @@
+# PostgreSQL + one-shot migration (+ optional demo data) + Streamlit UI (+ FastAPI under "api").
+# Schema is managed by Alembic here, so AUTO_CREATE_TABLES is forced off.
+x-app: &app
+  build: .
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql+psycopg://support:${POSTGRES_PASSWORD:-support}@db:5432/support
+    AUTO_CREATE_TABLES: "false"
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: support
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-support}
+      POSTGRES_DB: support
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U support -d support"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  migrate:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://support:${POSTGRES_PASSWORD:-support}@db:5432/support
+    # Set SEED_DEMO_DATA=true in .env to load the fictional demo customers/orders.
+    command: ["sh", "-c", "alembic upgrade head && if [ \"$$SEED_DEMO_DATA\" = true ]; then support seed; fi"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  ui:
+    <<: *app
+    ports: ["8501:8501"]
+
+  api:
+    <<: *app
+    profiles: ["api"]
+    command: ["uvicorn", "support_agent.api.app:app_factory", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+
+volumes:
+  pgdata:

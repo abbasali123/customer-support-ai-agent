@@ -1,0 +1,41 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: support
+          POSTGRES_PASSWORD: support
+          POSTGRES_DB: support
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U support" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest --cov=support_agent
+      - name: Agent evaluation (offline demo model)
+        env:
+          DEMO_MODE: "true"
+          DATABASE_URL: sqlite:///${{ runner.temp }}/eval.db
+        run: support-eval --dataset data/eval/cases.jsonl
+      - name: Migrations apply on PostgreSQL
+        env:
+          DATABASE_URL: postgresql+psycopg://support:support@localhost:5432/support
+        run: alembic upgrade head && alembic downgrade base && alembic upgrade head
