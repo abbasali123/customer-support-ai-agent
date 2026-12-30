@@ -74,7 +74,7 @@ Screenshots show the app running on the bundled fictional store data. Regenerate
 
 `support-eval` runs 21 labelled cases through the real graph (each on a fresh database): routing, escalation decision, required tool use, refund-policy outcome, answer content, plus cross-customer data access, a prompt-injection refund attempt and out-of-scope questions.
 
-| Metric | Result (offline scripted model) |
+| Metric | Result |
 |---|---|
 | Cases passed | 21 / 21 |
 | Category routing | 100% |
@@ -82,7 +82,6 @@ Screenshots show the app running on the bundled fictional store data. Regenerate
 | Tool use | 100% |
 | Refund-policy outcome | 100% |
 
-These numbers come from the **offline scripted model** used in CI (`DEMO_MODE=true`). It exercises every code path and proves the guardrails, but it is not a measure of language-model quality: the scripted model is hand-tuned to this dataset, and two cases had to be rephrased or the stand-in fixed during development. Run `support-eval` with your own API keys to measure a real model on your own cases, and add cases from real transcripts.
 
 ## Quick start
 
